@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Documentário de Moscas</title>
+<style>
+body { font-family:'Segoe UI',sans-serif; background:#f3f3f3; margin:0; padding:20px;}
+h1 { text-align:center; }
+#app { max-width:900px; margin:0 auto;}
+button { cursor:pointer; }
+.documento { border:1px solid #ccc; background:#fafafa; padding:15px; margin:10px 0; border-radius:5px; overflow:hidden; word-wrap:break-word;}
+.actions { margin-top:10px; }
+img, video { max-width:100%; display:block; margin:10px 0; cursor:se-resize; }
+.editor-container { background:#fff; padding:20px; border-radius:8px; box-shadow:0 0 15px rgba(0,0,0,0.2); margin-bottom:20px; }
+.toolbar { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px; align-items:center;}
+.toolbar button, .toolbar select, .toolbar input[type="color"], .toolbar input[type="number"], .toolbar input[type="file"] {
+    padding:5px 8px; border-radius:4px; border:1px solid #ccc; 
+}
+#editor { min-height:200px; border:1px solid #ccc; padding:10px; border-radius:5px; background:#fff; overflow:auto; }
+.hidden { display:none; }
+label { margin-left:5px; margin-right:2px;}
+.resizable {
+    resize: both;
+    overflow: auto;
+}
+</style>
+</head>
+<body>
+
+<h1>Documentário de Moscas</h1>
+<div id="app">
+
+    <!-- Tela inicial -->
+    <div id="inicio">
+        <button onclick="abrirCriador()">➕ Novo Documentário</button>
+        <h2>Documentários Publicados</h2>
+        <div id="publicados"></div>
+    </div>
+
+    <!-- Editor -->
+    <div id="criador" class="hidden">
+        <button onclick="voltarInicio()">⬅ Voltar</button>
+        <div class="editor-container">
+            <div class="toolbar">
+                <button onclick="execCmd('bold')"><b>Negrito</b></button>
+                <button onclick="execCmd('italic')"><i>Itálico</i></button>
+                <button onclick="execCmd('underline')"><u>Sublinhado</u></button>
+
+                <select id="fontName" onchange="execCmd('fontName', this.value)">
+                    <option value="Segoe UI">Segoe UI</option>
+                    <option value="Arial">Arial</option>
+                    <option value="Verdana">Verdana</option>
+                    <option value="Georgia">Georgia</option>
+                </select>
+
+                <label>Tamanho:</label>
+                <input type="number" id="fontSize" min="1" max="7" value="3" onchange="alterarTamanho(this.value)">
+                <span id="tamanhoValor">3</span>
+
+                <input type="color" id="foreColor" onchange="execCmd('foreColor', this.value)">
+                <input type="file" id="imageFile" accept="image/*" onchange="insertImage(this)">
+                <input type="file" id="videoFile" accept="video/*" onchange="insertVideo(this)">
+                <button onclick="publicar()">Publicar</button>
+            </div>
+
+            <input type="text" id="titulo" placeholder="Título do Documentário" style="width:100%; font-size:20px; margin-bottom:5px;">
+            <input type="text" id="subtitulo" placeholder="Subtítulo do Documentário" style="width:100%; font-size:16px; margin-bottom:10px;">
+
+            <div id="editor" contenteditable="true" placeholder="Digite seu conteúdo aqui..."></div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+let documentos = [];
+
+// Modo criador
+function abrirCriador() {
+    document.getElementById('inicio').classList.add('hidden');
+    document.getElementById('criador').classList.remove('hidden');
+}
+function voltarInicio() {
+    document.getElementById('criador').classList.add('hidden');
+    document.getElementById('inicio').classList.remove('hidden');
+    atualizarDocumentos();
+    limparEditor();
+}
+
+// Editor comandos
+function execCmd(cmd, value=null) { document.execCommand(cmd,false,value); }
+
+function alterarTamanho(valor) {
+    document.getElementById('tamanhoValor').innerText = valor;
+    execCmd('fontSize', valor);
+}
+
+// Inserir mídia redimensionável
+function insertImage(input) {
+    const file = input.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload=function(e){
+        const img = document.createElement('img');
+        img.src=e.target.result;
+        img.style.width="300px";
+        img.style.height="auto";
+        img.classList.add('resizable');
+        document.getElementById('editor').appendChild(img);
+    };
+    reader.readAsDataURL(file);
+    input.value="";
+}
+function insertVideo(input){
+    const file = input.files[0]; if(!file)return;
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.src=url; video.controls=true;
+    video.style.width="400px"; video.style.height="auto";
+    video.classList.add('resizable');
+    document.getElementById('editor').appendChild(video);
+    input.value="";
+}
+
+// Publicar
+function publicar() {
+    const titulo = document.getElementById('titulo').value.trim();
+    const subtitulo = document.getElementById('subtitulo').value.trim();
+    const content = document.getElementById('editor').innerHTML.trim();
+    if(!titulo && !subtitulo && !content){ alert("Preencha pelo menos um campo!"); return;}
+    const data = new Date().toLocaleString();
+    documentos.push({titulo, subtitulo, content, data});
+    voltarInicio();
+}
+
+// Atualizar lista
+function atualizarDocumentos(){
+    const container=document.getElementById('publicados');
+    container.innerHTML='';
+    documentos.forEach((doc,index)=>{
+        const div=document.createElement('div');
+        div.className='documento';
+        div.innerHTML=`
+            <h2>${doc.titulo}</h2>
+            <h4>${doc.subtitulo}</h4>
+            <div>${doc.content}</div>
+            <small>Publicado em: ${doc.data}</small>
+            <div class="actions">
+                <button onclick="editar(${index})">Editar</button>
+                <button onclick="excluir(${index})">Excluir</button>
+            </div>
+        `;
+        container.appendChild(div);
+    });
+}
+
+// Editar e excluir
+function editar(index){
+    const doc = documentos[index];
+    document.getElementById('titulo').value = doc.titulo;
+    document.getElementById('subtitulo').value = doc.subtitulo;
+    document.getElementById('editor').innerHTML = doc.content;
+    abrirCriador();
+    documentos.splice(index,1);
+}
+function excluir(index){ documentos.splice(index,1); atualizarDocumentos(); }
+
+// Limpar editor
+function limparEditor(){
+    document.getElementById('editor').innerHTML="";
+    document.getElementById('titulo').value="";
+    document.getElementById('subtitulo').value="";
+    document.getElementById('fontSize').value=3;
+    document.getElementById('tamanhoValor').innerText=3;
+}
+</script>
+
+</body>
+</html>
